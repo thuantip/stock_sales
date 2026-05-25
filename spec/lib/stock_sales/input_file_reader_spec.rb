@@ -72,4 +72,44 @@ describe StockSales::InputFileReader do
       expect(Clip.first.desc).to eq "cell 1,3"
     end
   end 
+
+  describe '#generate_solr_documents' do
+    it 'returns Solr document hashes from the input rows' do
+      docs = described_class.new("spec/fixtures/sample_input_with_correct_headers.csv").generate_solr_documents
+
+      expect(docs.first).to include(
+        'id' => 'cell 1,2',
+        'clip_id_s' => 'cell 1,2',
+        'title_display' => 'cell 1,2',
+        'description_display' => 'cell 1,3',
+        'description_t' => 'cell 1,3',
+        'format' => 'Clip'
+      )
+      expect(docs.first['text']).to eq ['cell 1,3']
+    end
+  end
+
+  describe '#ingest_solr' do
+    class FakeSolr
+      attr_reader :documents
+      attr_reader :committed
+
+      def add(documents)
+        @documents = documents
+      end
+
+      def commit
+        @committed = true
+      end
+    end
+
+    it 'adds generated documents to the provided Solr client and commits' do
+      solr = FakeSolr.new
+
+      docs = described_class.new("spec/fixtures/sample_input_with_correct_headers.csv").ingest_solr(solr)
+
+      expect(solr.documents).to eq docs
+      expect(solr.committed).to be true
+    end
+  end
 end
